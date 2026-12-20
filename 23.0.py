@@ -4,13 +4,7 @@ print("Введите начальные координаты")
 x0 = float(input())
 y0 = float(input())
 z0 = float(input())
-print("Введите направление луча")
-px0 = float(input())
-py0 = float(input())
-pz0 = float(input())
-Nx, Ny, Nz = 100, 100, 100
-velocity_model = np.zeros((Nx, Ny, Nz))#будем считать что скорость завтсть только  от глубины
-Model_path="model.npy"
+Model_path= "model.npy"
 velocity_model = np.load(Model_path)
 Nx, Ny, Nz = velocity_model.shape
 N =1.0/velocity_model
@@ -61,45 +55,68 @@ def get_gradient(x,y,z):
     dndy=(-n000*(xr-x)*(zr-z)+n010*(xr-x)*(zr-z)-n100*(x-xl)*(zr-z)+n110*(x-xl)*(zr-z)-n001*(xr-x)*(z-zl)+n011*(xr-x)*(z-zl)-n101*(x-xl)*(z-zl)+n111*(x-xl)*(z-zl))/d
     dndz=(-n000*(xr-x)*(yr-y)+n001*(xr-x)*(yr-y)-n010*(xr-x)*(y-yl)+n011*(xr-x)*(y-yl)-n100*(x-xl)*(yr-y)+n101*(x-xl)*(yr-y)-n110*(x-xl)*(y-yl)+n111*(x-xl)*(y-yl))/d
     return dndx, dndy, dndz
-#вроде модель создалась
-#начинаем само трассирование
-x = x0 #координаты
-y = y0
-z = z0
-px = px0# направление луча
-py = py0
-pz = pz0
-ray_x=[x]
-ray_y=[y]
-ray_z=[z]
-#шаг по лучу
-hag = 0.5
-step=0
-max_step=30000
-while step < max_step:
-    v_current = get_velocity(x,y,z) #скорость в данной точке
-    if v_current is None:
-        print(f"Луч вылетел из модели в точке:({x:.2f},{y:.2f},{z:.2f}) на шаге {step}")
-        break
-    dndx, dndy, dndz = get_gradient(x,y,z)
-    px = px+hag*dndx
-    py = py+hag*dndy
-    pz = pz+hag*dndz
-    x_nev = x + hag*v_current*px # считаем новые координаты
-    y_nev = y + hag*v_current*py
-    z_nev = z + hag*v_current*pz
-    x=x_nev #обновляем координаты
-    y=y_nev
-    z=z_nev
-    ray_x.append(x) #сохранить в список
-    ray_y.append(y)
-    ray_z.append(z)
-    step += 1
-#картинка
+v0 = get_velocity(x0,y0,z0)
+if v0 is None:
+    raise ValueError("ачальная точка находится за границами модели")
+n0 = 1.0/v0
+#график
 fig, ax = plt.subplots(figsize=(10, 10)) #график
 im = ax.imshow(velocity_model[:,Ny//2,:].T, cmap="viridis",origin="upper", extent=[0, Nx, Nz, 0])
 plt.colorbar(im, ax=ax, label="Скорость")
-ax.plot(ray_x, ray_z, color="red", label="Луч")
+
+angles = np.linspace(-np.pi/2,np.pi/2,30)
+hag = 0.5
+max_step=30000
+for i in range(len(angles)):
+    angle = angles[i]
+    #вроде модель создалась
+    #начинаем само трассирование
+    x = x0 #координаты
+    y = y0
+    z = z0
+    px = n0*np.sin(angle)# направление луча
+    py = 0.0
+    pz = n0*np.cos(angle)
+    ray_x=[x]
+    ray_y=[y]
+    ray_z=[z]
+    #шаг по лучу
+    tau = 0.0
+    total_lenght=0.0
+    step=0
+    while step < max_step:
+        v_current = get_velocity(x,y,z) #скорость в данной точке
+        if v_current is None:
+            print(f"Луч вылетел из модели в точке:({x:.2f},{y:.2f},{z:.2f}) на шаге {step}")
+            break
+        dndx, dndy, dndz = get_gradient(x,y,z)
+        x_nev = x + hag*v_current*px # считаем новые координаты со старыми направлениями
+        y_nev = y + hag*v_current*py
+        z_nev = z + hag*v_current*pz
+        px = px+hag*dndx# обновляем само направлени луча
+        py = py+hag*dndy
+        pz = pz+hag*dndz
+        #посчитаем длину отрезка и время прохождения волны
+        v_next = get_velocity(x_nev,y_nev,z_nev)
+        if v_next is not None:
+            dl=np.sqrt((x_nev-x)**2 + (y_nev-y)**2+(z_nev-z)**2)
+            dt = dl/((v_current+v_next)/2.0)
+            total_lenght += dl
+            tau += dt
+        x=x_nev #обновляем координаты
+        y=y_nev
+        z=z_nev
+        ray_x.append(x) #сохранить в список
+        ray_y.append(y)
+        ray_z.append(z)
+        step += 1
+    print(f"Длина луча: {total_lenght:.2f}")
+    print(f"Время прохождения: {tau:.5f}")
+    if i ==0:
+        ax.plot(ray_x, ray_z, color='red',linewidth=1,label="Лучи")
+    else:
+        ax.plot(ray_x, ray_z, color='red')
+#картинка
 ax.set_xlabel('Координата Х')
 ax.set_ylabel('Глубина Z')
 ax.set_title("Трассирование лучей")
