@@ -20,8 +20,9 @@ x0, y0, z0 = 0.0, 0.0, 0.0 #источник в 0
 print("Введите количество лучей, которые будут отображаться на графике")
 num_rays=int(input())
 
-d = dx*dy*dz
-
+d = dx*dy*dz #вычислили объём ячейки, убрал из цикла по совету преподавателя
+#создаём модульную функцию get_velocity, которая явл. трилинейной интерполяцией.
+#она находит 8 вершин вокруг точки, считаем доли смещения и интерполирует по Х и по У и Z.
 def get_velocity(x,y,z,vel_model, step_x,step_y, step_z): #ищем скорость
     nx, ny, nz = vel_model.shape
     ix=int(np.floor(x/step_x)) #координаты левого нижнего угла в кубик; получили индексы левого нижнего ближнего
@@ -51,7 +52,8 @@ def get_velocity(x,y,z,vel_model, step_x,step_y, step_z): #ищем скорос
     c1 = c10*(1-yd)+c11*yd
 
     return c0*(1-zd)+c1*zd
-
+#создаём get_gradient аналитический градиент медленности. Считаем частные производные от трилинейного
+# полинома внутри ячейки по значениям медленностей в её 8 ячейках
 def get_gradient(x,y,z,slowness_madel, step_x,step_y, step_z,cell_volume):
     nx,ny,nz = slowness_madel.shape
 
@@ -110,10 +112,10 @@ for model_info in models_list:
     for i in range(len(angles)):
         angle = angles[i]
         #вроде модель создалась
-        #начинаем само трассирование
+        #начинаем само трассирование веера лучей от 0 до 90 градусов из точки (0,0,0)
         x,y,z = x0,y0,z0
 
-        px = n0*np.sin(angle)# направление луча
+        px = n0*np.sin(angle)# направление луча, вместе с нормировкой
         py = 0.0
         pz = n0*np.cos(angle)
 
@@ -125,7 +127,10 @@ for model_info in models_list:
         total_lenght=0.0
         step=0
 
-        while step < max_step:
+        while step < max_step: # двигаем луч с шагом, пока луч не вылетит за границу модели
+            # также как цикл закончится в общий список мы записываем итоговую траекторию, длину и время
+            # пробега одного луча
+            # сдесь поправили код, тк он записывал в общий список не итоговый луч, а луч в каждой точке
             v_current = get_velocity(x,y,z,velocity_model,dx,dy,dz) #скорость в данной точке
             if v_current is None:
                 break
@@ -158,6 +163,7 @@ for model_info in models_list:
 
         print(f"Луч номер{i+1}: точек= {len(ray_x)} длина = {total_lenght:.2f}м время={tau:.5f}с")
 
+    #записываем в файл модификация 2
     with open(model_info["out_txt"],"w",encoding="utf-8") as f:
         f.write(f"Модель:{filename} (Nx={Nx}, Nz={Nz}, dx={dx}, dz={dz})\n")
         f.write(f"Всего лучей: {len(all_rays_x)}\n")
@@ -177,7 +183,7 @@ for model_info in models_list:
             f.write("\n")
     print(f"Файл сохранён: {model_info['out_txt']}")
 
-
+    #рисуем визуализацию
     fig, ax = plt.subplots(figsize=(12, 6)) #график
     extent_meters = [0,Nx*dz,Nz*dz,0]
     im = ax.imshow(velocity_model[:,0,:].T, cmap="viridis",origin="upper", extent=extent_meters, aspect="auto")
