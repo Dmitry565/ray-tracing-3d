@@ -1,7 +1,6 @@
 import numpy as np
 import matplotlib.pyplot as plt
 
-from collats import filename
 
 #модели
 models_list=[
@@ -151,13 +150,13 @@ for model_info in models_list:
             ray_y.append(y)
             ray_z.append(z)
             step += 1
-            all_rays_x.append(ray_x)
-            all_rays_y.append(ray_y)
-            all_rays_z.append(ray_z)
-            all_lengths.append(total_lenght)
-            all_times.append(tau)
+        all_rays_x.append(ray_x)
+        all_rays_y.append(ray_y)
+        all_rays_z.append(ray_z)
+        all_lengths.append(total_lenght)
+        all_times.append(tau)
 
-            print(f"Луч номер{i+1}: точек= {len(ray_x)} длина = {total_lenght:.2f}м время={tau:.5f}с")
+        print(f"Луч номер{i+1}: точек= {len(ray_x)} длина = {total_lenght:.2f}м время={tau:.5f}с")
 
     with open(model_info["out_txt"],"w",encoding="utf-8") as f:
         f.write(f"Модель:{filename} (Nx={Nx}, Nz={Nz}, dx={dx}, dz={dz})\n")
